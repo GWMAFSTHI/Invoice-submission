@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GWM Partner Portal — Incentive & Commission (AI Verified)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        if (typeof tailwind !== 'undefined') {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: { sans: ['Sarabun', 'sans-serif'], heading: ['Prompt', 'sans-serif'] },
+                        colors: { navy: { 950: '#060B18', 900: '#0F172A', 800: '#1E293B', 700: '#334155' } }
+                    }
+                }
+            };
+        }
+    </script>
+    <style>
+        h1, h2, h3, h4, .font-heading { font-family: 'Prompt', sans-serif; }
+        body { font-family: 'Sarabun', sans-serif; background-color: #F8FAFC; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 0.2s ease-out forwards; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #F1F5F9; }
+        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased overflow-x-hidden">
+
+    <div id="global-loader" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl px-6 py-5 shadow-2xl border flex items-center gap-3.5 max-w-sm w-full mx-4">
+            <div class="w-6 h-6 border-4 border-teal-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+            <div class="min-w-0 flex-1">
+                <p id="global-loader-text" class="text-sm font-heading font-semibold text-slate-800">กำลังดำเนินการ...</p>
+                <p id="global-loader-sub" class="text-xs text-slate-500 mt-0.5 truncate"></p>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <div id="app-root" class="flex-1 flex flex-col">
+        <div style="margin:auto;padding:32px;text-align:center;color:#334155;font-weight:700;">กำลังโหลดหน้าจอ GWM Partner Portal...</div>
+    </div>
+
+    <!-- MODAL 1: PARTNER REJECT SLOT -->
+    <div id="modal-partner-reject" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full fade-in border overflow-hidden">
+            <div class="bg-rose-50 px-6 py-4 border-b border-rose-100 flex items-center justify-between">
+                <div><h3 class="font-heading font-bold text-base text-rose-800">ปฏิเสธยอด / แจ้งข้อมูลไม่ถูกต้อง</h3><p id="partner-reject-label" class="text-xs text-rose-600 mt-0.5"></p></div>
+                <button type="button" onclick="closeModal('modal-partner-reject')" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div><label class="block text-xs font-semibold text-slate-700 mb-1.5">ระบุเหตุผลการปฏิเสธ (บังคับกรอก) <span class="text-rose-600">*</span></label><textarea id="partner-reject-reason" rows="3" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-rose-500" placeholder="เช่น ยอด Parts Wholesales ไม่ตรง / ผล BP ไม่ถูกต้อง..."></textarea></div>
+                <div class="flex justify-end gap-2.5">
+                    <button type="button" onclick="closeModal('modal-partner-reject')" class="px-4 py-2 rounded-xl border text-sm">ยกเลิก</button>
+                    <button type="button" onclick="confirmPartnerRejectSlot()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-heading font-semibold">ยืนยันปฏิเสธยอด</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: AI INVOICE VERIFICATION RESULT -->
+    <div id="modal-ai-result" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full fade-in border overflow-hidden">
+            <div id="ai-modal-header" class="bg-amber-50 px-6 py-4 border-b border-amber-200 flex items-center justify-between">
+                <div>
+                    <h3 id="ai-modal-title" class="font-heading font-bold text-base text-amber-900">ผลการตรวจสอบใบแจ้งหนี้ด้วย AI</h3>
+                    <p id="ai-modal-sub" class="text-xs text-amber-700 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="cancelPendingAiUpload()" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+            </div>
+            <div id="ai-modal-body" class="p-6 space-y-4 text-xs"></div>
+            <div id="ai-modal-footer" class="px-6 py-4 bg-slate-50 border-t flex flex-wrap justify-end gap-2.5"></div>
+        </div>
+    </div>
+
+    <script>
+        window.__gwmAppMounted = false;
+        window.addEventListener('error', function (e) {
+            if (!window.__gwmAppMounted) {
+                var r = document.getElementById('app-root');
+                if (r) r.innerHTML = '<div style="max-width:640px;margin:40px auto;padding:24px;background:#fef2f2;border:1px solid #fecaca;border-radius:16px;color:#991b1b;"><b>พบข้อผิดพลาด:</b> ' + String(e.message) + ' (บรรทัด ' + String(e.lineno || '-') + ')</div>';
+            }
+        });
+    </script>
+
+    <script>
+        // =====================================================================
+        // 1. CONFIG & CONSTANTS (PARTNER ONLY — ZERO-LEAK + GEMINI AI + DASHBOARD)
+        // =====================================================================
+        const GAS_AUTH_URL = 'https://script.google.com/macros/s/AKfycbxDK7rRgqR8nnE13LKw35H6PdLw9II4TvrO-p_0b_SdZGYaPIyJQhx_2BU2T18dNjw/exec';
+        const SP_UPLOAD_URL = 'https://defaulte44e666ccaa74db8a603f27d017cf5.f8.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/15/workflows/e3f0de32963d4901803ef5e1f00727d4/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=fXdHfVj5pfxgDGVWzsBmP2SMiJ6Vcjx5kpE-ltOIYko';
+        const TOKEN_KEY = 'gwm_partner_token_v3';
+        const MAX_PDF_SIZE_MB = 10;
+        const MAX_PDF_BYTES = MAX_PDF_SIZE_MB * 1024 * 1024;
+
+        // ตั้งค่าพฤติกรรมเมื่อ AI ตรวจไม่ผ่าน:
+        // false = แจ้งเตือนจุดที่ผิด แต่ยังกดยืนยันส่งให้ Admin ตรวจได้ (แนะนำ กันกรณี PDF สแกนไม่ชัด)
+        // true  = บล็อกห้ามอัปโหลดทันทีจนกว่าจะแก้ไขไฟล์ให้ผ่าน AI
+        const AI_STRICT_BLOCK = false;
+
+        const THIS_YEAR = String(new Date().getFullYear());
+        const YEARS = Array.from(new Set(['2025', '2026', '2027', THIS_YEAR])).sort();
+        const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'];
+        const Q_META = {
+            Q1: { label: 'Q1 (ม.ค./ก.พ./มี.ค.)', monthsEn: ['Jan', 'Feb', 'Mar'], monthsTh: ['มกราคม (Jan)', 'กุมภาพันธ์ (Feb)', 'มีนาคม (Mar)'] },
+            Q2: { label: 'Q2 (เม.ย./พ.ค./มิ.ย.)', monthsEn: ['Apr', 'May', 'Jun'], monthsTh: ['เมษายน (Apr)', 'พฤษภาคม (May)', 'มิถุนายน (Jun)'] },
+            Q3: { label: 'Q3 (ก.ค./ส.ค./ก.ย.)', monthsEn: ['Jul', 'Aug', 'Sep'], monthsTh: ['กรกฎาคม (Jul)', 'สิงหาคม (Aug)', 'กันยายน (Sep)'] },
+            Q4: { label: 'Q4 (ต.ค./พ.ย./ธ.ค.)', monthsEn: ['Oct', 'Nov', 'Dec'], monthsTh: ['ตุลาคม (Oct)', 'พฤศจิกายน (Nov)', 'ธันวาคม (Dec)'] }
+        };
+
+        const memoryDB = { slots: {}, records: {}, remoteStatuses: {}, fetchedPeriods: {}, lastSyncTime: null, syncError: null };
+        const state = {
+            currentUser: null,
+            activeView: 'dashboard', // 'dashboard' | 'detail'
+            dashboardYearFilter: THIS_YEAR,
+            partnerType: 'Incentive', partnerYear: THIS_YEAR, partnerQuarter: 'Q' + (Math.floor(new Date().getMonth() / 3) + 1),
+            partnerMonthFilter: 'ALL', partnerUploading: false,
+            pendingPartnerReject: null, pendingAiUpload: null
+        };
+
+        // =====================================================================
+        // 2. HELPERS & TOKEN STORAGE
+        // =====================================================================
+        const saveToken = t => { try { if (t) localStorage.setItem(TOKEN_KEY, String(t)); } catch (e) {} };
+        const loadToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } };
+        const clearToken = () => { try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} };
+        function forceLogoutOnExpired(msg) {
+            clearToken(); state.currentUser = null;
+            Object.assign(memoryDB, { slots: {}, records: {}, remoteStatuses: {}, fetchedPeriods: {} }); state.dashboardYearFilter = THIS_YEAR;
+            hideGlobalLoader(); closeModal('modal-ai-result');
+            showToast(msg || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่', 'warning');
+            renderApp();
+        }
+
+        function esc(s) {
+            if (s == null) return '';
+            const a = String.fromCharCode(38);
+            return String(s).replace(/&/g, a + 'amp;').replace(/</g, a + 'lt;').replace(/>/g, a + 'gt;').replace(/"/g, a + 'quot;').replace(/'/g, a + '#39;');
+        }
+        const encK = s => encodeURIComponent(String(s || '')).replace(/'/g, '%27');
+        const resolveRec = k => { if (!k) return null; if (memoryDB.records[k]) return memoryDB.records[k]; try { return memoryDB.records[decodeURIComponent(k)] || null; } catch (e) { return null; } };
+        const sanitizeFolder = n => String(n || 'Unknown_Partner').replace(/[\\/:*?"<>|#%~&{}]/g, '_').replace(/\s+/g, ' ').replace(/^\.+|\.+$/g, '').trim() || 'Unknown_Partner';
+        const getPartnerFolder = u => `Partner_Invoices/${sanitizeFolder(u)}`;
+        const getRoundFolder = (t, q, y) => `AFS ${t} ${q} ${y}`;
+        const fmtMoney = n => { const v = Number(n); return isFinite(v) ? v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'; };
+        const fmtNum = (n, d = 2) => { if (n === '' || n == null) return '-'; if (typeof n === 'string' && n.includes('%')) return esc(n.trim()); const v = Number(n); return isFinite(v) ? v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : esc(String(n)); };
+        const fmtPct = v => { if (v === '' || v == null) return '-'; if (typeof v === 'string' && v.includes('%')) return esc(v.trim()); const n = Number(v); if (!isFinite(n)) return esc(String(v)); return ((Math.abs(n) <= 10 && n !== 0) ? n * 100 : n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'; };
+        const fmtPF = v => {
+            if (v == null || !String(v).trim()) return '<span class="text-slate-400">-</span>';
+            const r = String(v).trim(), l = r.toLowerCase();
+            if (l.includes('pass') || ['ผ่าน','yes','true','1','y'].includes(l)) return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">${esc(r)}</span>`;
+            if (l.includes('fail') || ['ไม่ผ่าน','no','false','0','n'].includes(l)) return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">${esc(r)}</span>`;
+            return `<span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-700">${esc(r)}</span>`;
+        };
+        const isBpYes = v => { const l = String(v || '').trim().toLowerCase(); return !!l && !['-','no','n','false','0','ไม่ผ่าน'].includes(l) && !l.includes('non') && !l.includes('not') && !l.includes('fail'); };
+        const fmtBpBadge = v => {
+            if (!v || !String(v).trim()) return '';
+            const r = String(v).trim(), y = isBpYes(r);
+            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${y ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'}">BP: ${esc(r)}</span>`;
+        };
+
+        const getPKey = (t, y, q) => `${t}_${y}_${q}`;
+        const getRKey = (t, y, q, s) => `${t}_${y}_${q}__${String(s || '').trim().toLowerCase()}`;
+        const getSlotStKey = (rk, sk) => `${rk}__slot_${sk}`;
+        const getReqSlots = t => t === 'Incentive' ? ['m1', 'm2', 'm3', 'quarter'] : ['m1', 'm2', 'm3'];
+        const getSlotLabel = (rec, sk) => { const m = Q_META[rec.quarter]; return sk === 'm1' ? `${m.monthsTh[0]} ${rec.year}` : sk === 'm2' ? `${m.monthsTh[1]} ${rec.year}` : sk === 'm3' ? `${m.monthsTh[2]} ${rec.year}` : `ผลรวมไตรมาส (${rec.quarter}/${rec.year})`; };
+        const getSlotShort = (rec, sk) => { const m = Q_META[rec.quarter]; return sk === 'm1' ? m.monthsEn[0] : sk === 'm2' ? m.monthsEn[1] : sk === 'm3' ? m.monthsEn[2] : `${rec.quarter} (Q)`; };
+        const getSlotShortByQ = (q, sk) => { const m = Q_META[q]; return sk === 'm1' ? m.monthsEn[0] : sk === 'm2' ? m.monthsEn[1] : sk === 'm3' ? m.monthsEn[2] : `${q}`; };
+        const getInvFileName = (u, t, q, y) => `${sanitizeFolder(u)}_${t}_${q}_${String(y).slice(-2)}.pdf`;
+        const fileToB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+
+        function evalEligibility(rec) {
+            const req = getReqSlots(rec.type);
+            let up = 0, cf = 0, rej = [], pend = [], miss = [];
+            req.forEach(sk => {
+                const l = getSlotShort(rec, sk);
+                if (!rec.slotDetails[sk]) { miss.push(l); return; }
+                up++;
+                const st = rec.slotStatuses?.[sk];
+                if (st?.status === 'CONFIRMED') cf++;
+                else if (st?.status === 'REJECTED') rej.push({ slotKey: sk, label: l, reason: st.reason || '' });
+                else pend.push(l);
+            });
+            return { reqSlots: req, totalRequired: req.length, uploadedSlotsCount: up, confirmedSlotsCount: cf, rejectedSlots: rej, pendingSlots: pend, missingSlots: miss, allDataUploaded: up === req.length, allConfirmed: up === req.length && cf === req.length };
+        }
+        function getEffectiveStatus(rec) {
+            if (['PAID', 'VERIFIED_PENDING_PAYMENT', 'REJECTED', 'INVOICE_UPLOADED'].includes(rec.status)) return rec.status;
+            const e = evalEligibility(rec);
+            return e.rejectedSlots.length ? 'PARTNER_REJECTED' : e.allConfirmed ? 'CONFIRMED_ALL' : 'PENDING_CONFIRM';
+        }
+        async function isValidPdfFile(file) {
+            if (!/\.pdf$/i.test(file.name || '') || (file.type && file.type !== 'application/pdf')) return false;
+            try { return new TextDecoder().decode(await file.slice(0, 5).arrayBuffer()) === '%PDF-'; } catch (e) { return true; }
+        }
+
+        let _tMsg = '', _tTime = 0;
+        function showToast(msg, type = 'info') {
+            if (msg === _tMsg && Date.now() - _tTime < 1500) return;
+            _tMsg = msg; _tTime = Date.now();
+            const c = document.getElementById('toast-container'); if (!c) return;
+            const st = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', warning: 'bg-amber-500 text-white', info: 'bg-navy-900 text-white' };
+            const d = document.createElement('div'); d.className = `pointer-events-auto fade-in px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${st[type] || st.info}`; d.textContent = msg; c.appendChild(d);
+            setTimeout(() => { d.style.opacity = '0'; d.style.transition = 'opacity 0.25s'; setTimeout(() => d.remove(), 260); }, 4000);
+        }
+        function showGlobalLoader(t, s = '') { document.getElementById('global-loader-text').textContent = t; document.getElementById('global-loader-sub').textContent = s; const e = document.getElementById('global-loader'); e.classList.remove('hidden'); e.classList.add('flex'); }
+        function hideGlobalLoader() { const e = document.getElementById('global-loader'); e.classList.add('hidden'); e.classList.remove('flex'); }
+        function openModal(id) { const e = document.getElementById(id); if (e) { e.classList.remove('hidden'); e.classList.add('flex'); } }
+        function closeModal(id) { const e = document.getElementById(id); if (e) { e.classList.add('hidden'); e.classList.remove('flex'); } }
+
+        // =====================================================================
+        // 3. GOOGLE APPS SCRIPT API (ZERO-LEAK PARTNER + GEMINI AI)
+        // =====================================================================
+        async function callGas(body) {
+            const res = await fetch(GAS_AUTH_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+            const data = await res.json();
+            if (data && data.code === 'SESSION_EXPIRED') { forceLogoutOnExpired(data.message); throw new Error(data.message); }
+            return data;
+        }
+        async function saveStatusRow(p) {
+            if (!state.currentUser?.token) throw new Error('ไม่พบ Session Token');
+            const data = await callGas({ action: 'saveStatus', token: state.currentUser.token, ...p });
+            if (!data || data.status !== 'success') throw new Error(data?.message || 'บันทึกสถานะไม่สำเร็จ');
+            memoryDB.remoteStatuses[p.recordKey.toLowerCase()] = { status: p.status, confirmedAt: p.confirmedAt || null, invoiceFileName: p.invoiceFileName || null, invoicePath: p.invoicePath || null, invoiceUploadedAt: p.invoiceUploadedAt || null, paidAt: p.paidAt || null, rejectionReason: p.rejectionReason || null, updatedAt: data.updatedAt || new Date().toLocaleString('th-TH') };
+            return data;
+        }
+        const saveRecStatus = r => saveStatusRow({ recordKey: r.key, type: r.type, year: r.year, quarter: r.quarter, storeName: r.storeName, status: r.status, confirmedAt: r.confirmedAt || '', invoiceFileName: r.invoiceFileName || '', invoicePath: r.invoicePath || '', invoiceUploadedAt: r.invoiceUploadedAt || '', paidAt: '', rejectionReason: r.rejectionReason || '' });
+        const saveSlotStatus = (r, sk, o) => saveStatusRow({ recordKey: getSlotStKey(r.key, sk), type: r.type, year: r.year, quarter: r.quarter, storeName: r.storeName, status: o.status, confirmedAt: o.actionAt || '', rejectionReason: o.reason || '' });
+
+        function applyRemoteStatus(rec) {
+            const st = memoryDB.remoteStatuses[rec.key.toLowerCase()];
+            if (st) Object.assign(rec, { status: st.status || 'PENDING_CONFIRM', confirmedAt: st.confirmedAt, invoiceFileName: st.invoiceFileName, invoicePath: st.invoicePath, invoiceUploadedAt: st.invoiceUploadedAt, paidAt: st.paidAt, rejectionReason: st.rejectionReason });
+            rec.slotStatuses = { m1: null, m2: null, m3: null, quarter: null };
+            ['m1', 'm2', 'm3', 'quarter'].forEach(sk => { const s = memoryDB.remoteStatuses[getSlotStKey(rec.key, sk).toLowerCase()]; if (s) rec.slotStatuses[sk] = { status: s.status, actionAt: s.confirmedAt || s.updatedAt, reason: s.rejectionReason || '' }; });
+        }
+
+        function rebuildPeriod(type, year, quarter) {
+            const pKey = getPKey(type, year, quarter), pSlots = memoryDB.slots[pKey] || {};
+            Object.keys(memoryDB.records).forEach(rk => { if (rk.startsWith(pKey + '__')) delete memoryDB.records[rk]; });
+            const map = {};
+            ['m1', 'm2', 'm3', 'quarter'].forEach(sk => {
+                const sl = pSlots[sk]; if (!sl || !Array.isArray(sl.rows)) return;
+                sl.rows.forEach(r => {
+                    const rk = getRKey(type, year, quarter, r.storeName);
+                    if (!map[rk]) map[rk] = { key: rk, type, year, quarter, storeName: r.storeName.trim(), storeLower: r.storeName.trim().toLowerCase(), bpCertified: '', amounts: { m1: 0, m2: 0, m3: 0, quarter: 0 }, totalAmount: 0, slotDetails: { m1: null, m2: null, m3: null, quarter: null }, slotStatuses: { m1: null, m2: null, m3: null, quarter: null }, status: 'PENDING_CONFIRM', confirmedAt: null, invoiceFileName: null, invoiceUploadedAt: null, invoicePath: null, paidAt: null, rejectionReason: null };
+                    const rec = map[rk];
+                    rec.amounts[sk] += Number(r.totalPayment) || 0;
+                    rec.slotDetails[sk] = r;
+                    if (r.kind === 'incentive_quarter') rec.bpCertified = r.bpCertified != null ? String(r.bpCertified).trim() : '';
+                });
+            });
+            Object.values(map).forEach(rec => { rec.totalAmount = rec.amounts.m1 + rec.amounts.m2 + rec.amounts.m3 + rec.amounts.quarter; applyRemoteStatus(rec); memoryDB.records[rec.key] = rec; });
+        }
+
+        function normalizeType(t) {
+            const l = String(t || '').trim().toLowerCase();
+            if (l === 'incentive') return 'Incentive';
+            if (l === 'commission') return 'Commission';
+            return String(t || '').trim();
+        }
+
+        function ingestStatusList(stList, replaceAll = false) {
+            if (replaceAll) memoryDB.remoteStatuses = {};
+            (Array.isArray(stList) ? stList : []).forEach(it => {
+                const k = String(it.recordKey || '').trim().toLowerCase();
+                if (k) {
+                    memoryDB.remoteStatuses[k] = {
+                        status: it.status || 'PENDING_CONFIRM',
+                        confirmedAt: it.confirmedAt || null,
+                        invoiceFileName: it.invoiceFileName || null,
+                        invoicePath: it.invoicePath || null,
+                        invoiceUploadedAt: it.invoiceUploadedAt || null,
+                        paidAt: it.paidAt || null,
+                        rejectionReason: it.rejectionReason || null,
+                        updatedAt: it.updatedAt || null
+                    };
+                }
+            });
+        }
+
+        // ซิงค์ข้อมูลภาพรวม Dashboard (โหลดยอดเงิน + สถานะทันทีตั้งแต่ Login และเมื่อเปลี่ยนปี)
+        async function syncDashboardOverview(auto = false, forceAllPeriods = false) {
+            const targetYears = state.dashboardYearFilter === 'ALL' ? getDashboardYears() : [state.dashboardYearFilter];
+            const yearLabel = state.dashboardYearFilter === 'ALL' ? 'ทุกปี' : `ปี ${state.dashboardYearFilter}`;
+            showGlobalLoader(`กำลังโหลดข้อมูล Dashboard (${yearLabel})...`, 'ดึงยอดเงินและสถานะ Incentive & Commission ล่าสุด');
+            try {
+                // 1. ดึงสถานะทั้งหมด (และข้อมูลรวมหาก API ส่งกลับมา)
+                const res = await callGas({ action: 'getPartnerData', token: state.currentUser.token });
+                if (!state.currentUser) return;
+                if (!res || res.status !== 'success') throw new Error(res?.message || 'โหลดข้อมูลไม่สำเร็จ');
+
+                ingestStatusList(res.statuses, true);
+                if (!auto || forceAllPeriods) memoryDB.fetchedPeriods = {};
+
+                const touchedPeriods = new Set();
+                const apiProvidedPeriods = new Set();
+                const rows = Array.isArray(res.rows) ? res.rows : [];
+                rows.forEach(item => {
+                    const row = item.row || {};
+                    const t = normalizeType(item.type || row.type);
+                    const y = String(item.year || row.year || '').trim();
+                    const q = String(item.quarter || row.quarter || '').trim().toUpperCase();
+                    if (t && y && q && item.slotKey) {
+                        const pk = getPKey(t, y, q);
+                        if (!memoryDB.slots[pk]) memoryDB.slots[pk] = {};
+                        memoryDB.slots[pk][item.slotKey] = { rows: [row] };
+                        touchedPeriods.add(`${t}|${y}|${q}`);
+                        apiProvidedPeriods.add(pk);
+                        memoryDB.fetchedPeriods[pk] = true;
+                    }
+                });
+
+                // 2. ดึงข้อมูลรายไตรมาส (Incentive & Commission Q1-Q4) ของปีที่เลือกแบบขนานทีละปี
+                for (const yr of targetYears) {
+                    const batch = [];
+                    ['Incentive', 'Commission'].forEach(t => {
+                        QUARTERS.forEach(q => {
+                            const pk = getPKey(t, yr, q);
+                            if (!apiProvidedPeriods.has(pk) && (!auto || forceAllPeriods || !memoryDB.fetchedPeriods[pk])) {
+                                batch.push({ type: t, year: yr, quarter: q, pk });
+                            }
+                        });
+                    });
+                    if (!batch.length) continue;
+
+                    await Promise.all(batch.map(async p => {
+                        try {
+                            const subRes = await callGas({ action: 'getPartnerData', token: state.currentUser.token, type: p.type, year: p.year, quarter: p.quarter });
+                            if (!state.currentUser) return;
+                            if (subRes && subRes.status === 'success') {
+                                if (Array.isArray(subRes.statuses) && subRes.statuses.length) ingestStatusList(subRes.statuses, false);
+                                memoryDB.slots[p.pk] = {};
+                                const subRows = Array.isArray(subRes.rows) ? subRes.rows : [];
+                                subRows.forEach(item => {
+                                    if (item.slotKey && item.row) memoryDB.slots[p.pk][item.slotKey] = { rows: [item.row] };
+                                });
+                                Object.keys(memoryDB.records).forEach(k => { if (k.startsWith(p.pk + '__')) delete memoryDB.records[k]; });
+                                if (subRows.length > 0) touchedPeriods.add(`${p.type}|${p.year}|${p.quarter}`);
+                                memoryDB.fetchedPeriods[p.pk] = true;
+                            }
+                        } catch (e) {
+                            console.warn('Skip period fetch:', p.pk, e);
+                        }
+                    }));
+                }
+
+                // 3. ประมวลผลยอดรวมและอัปเดตสถานะทั้งหมด
+                touchedPeriods.forEach(p => {
+                    const [t, y, q] = p.split('|');
+                    rebuildPeriod(t, y, q);
+                });
+                Object.values(memoryDB.records).forEach(rec => applyRemoteStatus(rec));
+
+                memoryDB.lastSyncTime = new Date().toLocaleString('th-TH');
+                memoryDB.syncError = null;
+                if (!auto) showToast(`ซิงค์ข้อมูล Dashboard (${yearLabel}) เรียบร้อยแล้ว`, 'success');
+            } catch (err) {
+                memoryDB.syncError = err.message;
+                showToast(`โหลดข้อมูลไม่สำเร็จ: ${err.message}`, 'error');
+            } finally {
+                hideGlobalLoader();
+                renderApp();
+            }
+        }
+
+        // ซิงค์ข้อมูลเจาะจงรายรอบสำหรับหน้า Detail
+        async function syncPartnerData(auto = false) {
+            const { partnerType: t, partnerYear: y, partnerQuarter: q } = state;
+            showGlobalLoader(`กำลังโหลดข้อมูล ${t} ${q}/${y}...`, 'ดึงเฉพาะข้อมูลสาขาของคุณ (Zero-Leak)');
+            try {
+                const res = await callGas({ action: 'getPartnerData', token: state.currentUser.token, type: t, year: y, quarter: q });
+                if (!state.currentUser) return;
+                if (!res || res.status !== 'success') throw new Error(res?.message || 'โหลดข้อมูลไม่สำเร็จ');
+
+                ingestStatusList(res.statuses, false);
+
+                const pk = getPKey(t, y, q);
+                memoryDB.slots[pk] = {};
+                const rows = Array.isArray(res.rows) ? res.rows : [];
+                rows.forEach(item => { if (item.slotKey && item.row) memoryDB.slots[pk][item.slotKey] = { rows: [item.row] }; });
+
+                Object.keys(memoryDB.records).forEach(k => { if (k.startsWith(pk + '__')) delete memoryDB.records[k]; });
+                if (rows.length > 0) rebuildPeriod(t, y, q);
+                memoryDB.fetchedPeriods[pk] = true;
+
+                memoryDB.lastSyncTime = new Date().toLocaleString('th-TH');
+                memoryDB.syncError = null;
+                if (!auto) showToast(`ซิงค์ข้อมูล ${t} ${q}/${y} สำเร็จ`, 'success');
+            } catch (err) {
+                memoryDB.syncError = err.message;
+                showToast(`โหลดข้อมูลไม่สำเร็จ: ${err.message}`, 'error');
+            } finally {
+                hideGlobalLoader();
+                renderApp();
+            }
+        }
+
+        async function handleSyncCurrentView() {
+            if (state.activeView === 'dashboard') await syncDashboardOverview(false);
+            else await syncPartnerData(false);
+        }
+
+        // =====================================================================
+        // 4. NAVIGATION, AUTH & PARTNER ACTIONS
+        // =====================================================================
+        function switchView(view) {
+            state.activeView = view;
+            renderApp();
+            if (view === 'dashboard') syncDashboardOverview(true);
+            else syncPartnerData(true);
+        }
+
+        async function openQuarterDetail(type, year, quarter) {
+            state.partnerType = type;
+            state.partnerYear = String(year);
+            state.partnerQuarter = quarter;
+            state.partnerMonthFilter = 'ALL';
+            state.activeView = 'detail';
+            renderApp();
+            await syncPartnerData(true);
+        }
+
+        async function setDashboardYearFilter(y) {
+            state.dashboardYearFilter = y;
+            renderApp();
+            const yrs = y === 'ALL' ? getDashboardYears() : [y];
+            const needsFetch = yrs.some(yr => ['Incentive', 'Commission'].some(t => QUARTERS.some(q => !memoryDB.fetchedPeriods[getPKey(t, yr, q)])));
+            if (needsFetch) await syncDashboardOverview(true, false);
+        }
+
+        async function handleLoginSubmit(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim(), password = document.getElementById('login-password').value.trim(), keep = !!document.getElementById('login-keep-signed-in')?.checked;
+            showGlobalLoader('กำลังตรวจสอบสิทธิ์ผู้ใช้งาน...', 'Partner Portal Auth');
+            try {
+                const d = await callGas({ action: 'login', username, password });
+                if (d?.status === 'success') {
+                    if (d.isAdmin) {
+                        hideGlobalLoader();
+                        showToast('บัญชี Admin กรุณาเข้าใช้งานที่หน้า admin.html', 'warning');
+                        return;
+                    }
+                    state.currentUser = { username: d.username || username, isAdmin: false, token: d.token || '' };
+                    state.activeView = 'dashboard';
+                    state.dashboardYearFilter = THIS_YEAR;
+                    if (keep) saveToken(state.currentUser.token); else clearToken();
+                    hideGlobalLoader(); showToast(`ยินดีต้อนรับ ${state.currentUser.username}`, 'success'); renderApp(); await syncDashboardOverview(true, true);
+                } else { hideGlobalLoader(); showToast(d?.message || 'ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง', 'error'); }
+            } catch (err) { hideGlobalLoader(); showToast('เชื่อมต่อระบบล็อกอินไม่สำเร็จ', 'error'); }
+        }
+        function handleLogout() {
+            const t = state.currentUser?.token || loadToken();
+            if (t) fetch(GAS_AUTH_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'logout', token: t }) }).catch(() => {});
+            clearToken(); state.currentUser = null;
+            Object.assign(memoryDB, { slots: {}, records: {}, remoteStatuses: {}, fetchedPeriods: {} }); state.dashboardYearFilter = THIS_YEAR;
+            showToast('ออกจากระบบเรียบร้อยแล้ว', 'info'); renderApp();
+        }
+        async function onPartnerPeriodChange(field, value) { state[field] = value; state.partnerMonthFilter = 'ALL'; renderApp(); await syncPartnerData(true); }
+
+        async function partnerConfirmSlot(rk, sk) {
+            const rec = resolveRec(rk); if (!rec) return;
+            const prev = rec.slotStatuses[sk] ? { ...rec.slotStatuses[sk] } : null, next = { status: 'CONFIRMED', actionAt: new Date().toLocaleString('th-TH'), reason: '' };
+            rec.slotStatuses[sk] = next; showGlobalLoader(`กำลังบันทึกการยืนยัน (${getSlotLabel(rec, sk)})...`, rec.storeName);
+            try { await saveSlotStatus(rec, sk, next); showToast(`ยืนยันยอด ${getSlotLabel(rec, sk)} เรียบร้อย`, 'success'); }
+            catch (e) { rec.slotStatuses[sk] = prev; showToast(e.message, 'error'); }
+            finally { hideGlobalLoader(); renderApp(); }
+        }
+        function openPartnerRejectModal(rk, sk) {
+            const rec = resolveRec(rk); if (!rec) return;
+            state.pendingPartnerReject = { rk: rec.key, sk, label: getSlotLabel(rec, sk) };
+            document.getElementById('partner-reject-label').textContent = `${rec.type} · ${state.pendingPartnerReject.label} (${rec.storeName})`;
+            document.getElementById('partner-reject-reason').value = rec.slotStatuses[sk]?.reason || '';
+            openModal('modal-partner-reject');
+        }
+        async function confirmPartnerRejectSlot() {
+            if (!state.pendingPartnerReject) return;
+            const { rk, sk, label } = state.pendingPartnerReject, rec = resolveRec(rk); if (!rec) return;
+            const reason = document.getElementById('partner-reject-reason').value.trim();
+            if (!reason) return showToast('กรุณาระบุเหตุผลการปฏิเสธก่อนยืนยัน', 'warning');
+            const prev = rec.slotStatuses[sk] ? { ...rec.slotStatuses[sk] } : null, next = { status: 'REJECTED', actionAt: new Date().toLocaleString('th-TH'), reason };
+            rec.slotStatuses[sk] = next; closeModal('modal-partner-reject'); state.pendingPartnerReject = null;
+            showGlobalLoader(`กำลังบันทึกการปฏิเสธ (${label})...`, rec.storeName);
+            try { await saveSlotStatus(rec, sk, next); showToast(`ปฏิเสธยอด ${label} เรียบร้อย`, 'warning'); }
+            catch (e) { rec.slotStatuses[sk] = prev; showToast(e.message, 'error'); }
+            finally { hideGlobalLoader(); renderApp(); }
+        }
+
+        // ฟังก์ชันอัปโหลดไฟล์ PDF จริงเข้า SharePoint + บันทึกสถานะ
+        async function executeUploadToSharePoint(rec, fileBase64) {
+            const u = state.currentUser.username;
+            const partnerFolder = sanitizeFolder(u);
+            const folderPath = getPartnerFolder(u);
+            const targetFileName = getInvFileName(u, rec.type, rec.quarter, rec.year);
+
+            state.partnerUploading = true; renderApp();
+            showGlobalLoader('กำลังอัปโหลดใบแจ้งหนี้ (PDF) เข้า SharePoint...', `${folderPath}/${targetFileName}`);
+            try {
+                const res = await fetch(SP_UPLOAD_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        category: 'Partner_Invoices',
+                        fileName: targetFileName,
+                        fileBase64,
+                        username: u,
+                        type: rec.type,
+                        quarter: rec.quarter,
+                        year: rec.year,
+                        roundFolder: getRoundFolder(rec.type, rec.quarter, rec.year),
+                        partnerFolder,
+                        folderPath
+                    })
+                });
+                if (!res.ok) throw new Error(`SharePoint HTTP ${res.status}`);
+                let meta = {}; try { meta = await res.json(); } catch (e) {}
+
+                showGlobalLoader('กำลังบันทึกสถานะลง Google Sheet...', targetFileName);
+                const now = new Date().toLocaleString('th-TH');
+                Object.assign(rec, {
+                    confirmedAt: rec.confirmedAt || now,
+                    invoiceFileName: targetFileName,
+                    invoicePath: meta.path || `${folderPath}/${targetFileName}`,
+                    invoiceUploadedAt: now,
+                    status: 'INVOICE_UPLOADED',
+                    rejectionReason: null
+                });
+                await saveRecStatus(rec);
+                showToast(`อัปโหลดใบแจ้งหนี้เข้า ${folderPath} สำเร็จ`, 'success');
+            } catch (e) {
+                showToast(e.message || 'อัปโหลดไม่สำเร็จ', 'error');
+            } finally {
+                state.partnerUploading = false;
+                state.pendingAiUpload = null;
+                hideGlobalLoader();
+                renderApp();
+            }
+        }
+
+        function cancelPendingAiUpload() {
+            state.pendingAiUpload = null;
+            closeModal('modal-ai-result');
+        }
+
+        async function proceedPendingAiUpload() {
+            if (!state.pendingAiUpload) return;
+            const { rec, fileBase64 } = state.pendingAiUpload;
+            closeModal('modal-ai-result');
+            await executeUploadToSharePoint(rec, fileBase64);
+        }
+
+        function showAiFailedModal(rec, fileBase64, ai, quotaRemaining) {
+            state.pendingAiUpload = { rec, fileBase64 };
+            const issues = Array.isArray(ai.issues) && ai.issues.length ? ai.issues : ['ข้อมูลในใบแจ้งหนี้ไม่ตรงกับยอดหรือเงื่อนไขของระบบ'];
+
+            document.getElementById('ai-modal-header').className = 'bg-rose-50 px-6 py-4 border-b border-rose-200 flex items-center justify-between';
+            document.getElementById('ai-modal-title').className = 'font-heading font-bold text-base text-rose-800';
+            document.getElementById('ai-modal-title').textContent = 'AI ตรวจพบจุดที่ไม่ตรงในใบแจ้งหนี้';
+            document.getElementById('ai-modal-sub').className = 'text-xs text-rose-600 mt-0.5';
+            document.getElementById('ai-modal-sub').textContent = `${rec.type} ${rec.quarter}/${rec.year} · โควตาตรวจ AI คงเหลือรอบนี้: ${quotaRemaining ?? '-'} ครั้ง`;
+
+            document.getElementById('ai-modal-body').innerHTML = `
+                <div class="bg-rose-50 border border-rose-200 rounded-xl p-3.5 space-y-1.5">
+                    <p class="font-heading font-bold text-rose-800">รายการที่ AI ตรวจพบว่าไม่ตรง:</p>
+                    <ul class="list-disc pl-5 space-y-1 text-rose-700">${issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+                </div>
+                <div class="bg-slate-50 border rounded-xl p-3.5 space-y-2">
+                    <p class="font-heading font-bold text-slate-700">ข้อมูลที่ AI อ่านได้จากไฟล์ PDF:</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><span class="text-slate-400">ประเภทเอกสาร:</span><p class="font-semibold ${ai.isInvoice ? 'text-emerald-700' : 'text-rose-700'}">${ai.isInvoice ? '✓ ใบแจ้งหนี้ / ใบกำกับภาษี' : '✕ ไม่ใช่ใบแจ้งหนี้'}</p></div>
+                        <div><span class="text-slate-400">ชื่อผู้ซื้อ (GWM):</span><p class="font-semibold ${ai.buyerMatched ? 'text-emerald-700' : 'text-rose-700'}">${esc(ai.buyerNameFound || '-')}</p></div>
+                        <div><span class="text-slate-400">ยอดในระบบ (ก่อน VAT):</span><p class="font-bold text-slate-800">${fmtMoney(rec.totalAmount)} ฿</p></div>
+                        <div><span class="text-slate-400">ยอดที่ AI อ่านได้ (ก่อน VAT):</span><p class="font-bold ${ai.amountMatched ? 'text-emerald-700' : 'text-rose-700'}">${fmtMoney(ai.subtotalFound || 0)} ฿</p></div>
+                    </div>
+                </div>
+                ${AI_STRICT_BLOCK ? `<p class="text-rose-700 font-semibold">ระบบตั้งค่าบล็อกการอัปโหลดไว้ กรุณาแก้ไขไฟล์ใบแจ้งหนี้ให้ถูกต้องแล้วอัปโหลดใหม่อีกครั้ง</p>` : `<p class="text-slate-500">แนะนำให้ตรวจสอบและแก้ไขไฟล์ใหม่ก่อนส่ง หรือหากมั่นใจว่าเอกสารถูกต้อง (เช่น AI อ่านไฟล์สแกนคลาดเคลื่อน) สามารถกดยืนยันส่งให้ Admin ตรวจสอบได้</p>`}
+            `;
+
+            document.getElementById('ai-modal-footer').innerHTML = AI_STRICT_BLOCK
+                ? `<button type="button" onclick="cancelPendingAiUpload()" class="px-5 py-2 rounded-xl bg-navy-900 hover:bg-slate-800 text-white text-sm font-heading font-semibold">ปิดและแก้ไขไฟล์ใหม่</button>`
+                : `<button type="button" onclick="cancelPendingAiUpload()" class="px-4 py-2 rounded-xl border bg-white hover:bg-slate-100 text-slate-700 text-sm font-heading font-semibold">ยกเลิกเพื่อแก้ไขไฟล์ใหม่</button><button type="button" onclick="proceedPendingAiUpload()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-heading font-semibold">ยืนยันส่งไฟล์นี้ (ให้ Admin ตรวจ)</button>`;
+
+            openModal('modal-ai-result');
+        }
+
+        async function handlePartnerInvoiceUpload(rk, el) {
+            const file = el?.files?.[0]; if (!file) return;
+
+            // 1. ตรวจสอบขนาดไฟล์ PDF (ไม่เกิน 10 MB)
+            if (file.size > MAX_PDF_BYTES) {
+                const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+                showToast(`ไฟล์มีขนาด ${sizeMb} MB เกินกำหนด (อนุญาตสูงสุดไม่เกิน ${MAX_PDF_SIZE_MB} MB)`, 'error');
+                el.value = '';
+                return;
+            }
+            // 2. ตรวจสอบว่าเป็นไฟล์ PDF จริง (%PDF-)
+            if (!(await isValidPdfFile(file))) {
+                showToast('กรุณาเลือกเฉพาะไฟล์ PDF (.pdf) เท่านั้น', 'error');
+                el.value = '';
+                return;
+            }
+
+            const rec = resolveRec(rk); if (!rec) { el.value = ''; return; }
+            if (!evalEligibility(rec).allConfirmed) {
+                showToast('กรุณารอข้อมูลครบและกดยืนยันครบทุกรอบก่อนอัปโหลด', 'warning');
+                el.value = '';
+                return;
+            }
+
+            let fileBase64 = '';
+            try {
+                fileBase64 = await fileToB64(file);
+            } catch (e) {
+                showToast('ไม่สามารถอ่านไฟล์ PDF ได้', 'error');
+                el.value = '';
+                return;
+            }
+            el.value = '';
+
+            // 3. ส่งไฟล์ให้ Gemini AI ตรวจสอบความถูกต้องก่อนอัปโหลดเข้า SharePoint
+            showGlobalLoader('กำลังใช้ AI ตรวจสอบความถูกต้องของใบแจ้งหนี้...', 'เทียบยอดเงินและชื่อบริษัทผู้ซื้อ (Gemini AI)');
+            try {
+                const aiRes = await callGas({
+                    action: 'verifyInvoiceAI',
+                    token: state.currentUser.token,
+                    fileBase64,
+                    expectedAmount: rec.totalAmount,
+                    type: rec.type,
+                    quarter: rec.quarter,
+                    year: rec.year
+                });
+
+                if (aiRes?.status === 'success' && aiRes.ai) {
+                    hideGlobalLoader();
+                    if (aiRes.ai.passed) {
+                        showToast(`AI ตรวจสอบผ่าน ✓ (ยอด ${fmtMoney(aiRes.ai.subtotalFound || rec.totalAmount)} ฿) กำลังอัปโหลด...`, 'success');
+                        await executeUploadToSharePoint(rec, fileBase64);
+                    } else {
+                        showAiFailedModal(rec, fileBase64, aiRes.ai, aiRes.quotaRemaining);
+                    }
+                    return;
+                }
+
+                // กรณีโควตา AI เต็ม หรือ API ขัดข้อง -> Fallback ให้อัปโหลดส่ง Admin ตรวจได้ตามปกติ
+                if (aiRes?.status === 'quota_exceeded') {
+                    showToast(aiRes.message || 'โควตา AI เต็มแล้ว ระบบกำลังอัปโหลดไฟล์ให้ Admin ตรวจสอบ', 'warning');
+                    await executeUploadToSharePoint(rec, fileBase64);
+                    return;
+                }
+
+                showToast(`ข้ามการตรวจ AI ชั่วคราว (${aiRes?.message || 'ระบบ AI ขัดข้อง'}) กำลังอัปโหลดไฟล์...`, 'warning');
+                await executeUploadToSharePoint(rec, fileBase64);
+            } catch (err) {
+                if (!state.currentUser) return;
+                showToast('เชื่อมต่อ AI ไม่สำเร็จ ระบบกำลังอัปโหลดไฟล์ให้ Admin ตรวจสอบตามปกติ', 'warning');
+                await executeUploadToSharePoint(rec, fileBase64);
+            }
+        }
+
+        // =====================================================================
+        // 5. DASHBOARD SUMMARY LOGIC (2 SECTIONS: INCENTIVE & COMMISSION)
+        // =====================================================================
+        function getDashboardYears() {
+            const set = new Set([...YEARS, THIS_YEAR]);
+            Object.keys(memoryDB.remoteStatuses).forEach(k => {
+                const m = k.match(/^(?:incentive|commission)_(\d{4})_q[1-4]__/i);
+                if (m && m[1]) set.add(m[1]);
+            });
+            Object.values(memoryDB.records).forEach(r => { if (r.year) set.add(String(r.year)); });
+            return Array.from(set).sort((a, b) => Number(b) - Number(a));
+        }
+
+        function getQuarterCardSummary(type, year, quarter, username) {
+            const rk = getRKey(type, year, quarter, username);
+            const rkLower = rk.toLowerCase();
+            const rec = memoryDB.records[rk] || null;
+            const mainSt = memoryDB.remoteStatuses[rkLower] || null;
+            const reqSlots = getReqSlots(type);
+
+            let confirmedCount = 0, rejectedCount = 0;
+            const slotStates = reqSlots.map(sk => {
+                const st = rec?.slotStatuses?.[sk] || memoryDB.remoteStatuses[getSlotStKey(rkLower, sk)] || null;
+                if (st?.status === 'CONFIRMED') confirmedCount++;
+                else if (st?.status === 'REJECTED') rejectedCount++;
+                return { slotKey: sk, label: getSlotShortByQ(quarter, sk), status: st?.status || null, hasData: Boolean(rec?.slotDetails?.[sk]) };
+            });
+
+            const mainStatus = rec?.status || mainSt?.status || null;
+            const hasActivity = Boolean(rec || mainSt || confirmedCount > 0 || rejectedCount > 0);
+
+            let code = 'NO_DATA';
+            let label = 'ยังไม่เปิดรอบ / คลิกตรวจสอบ';
+            let badgeCls = 'bg-slate-100 text-slate-500 border-slate-200';
+            let cardBorder = 'border-slate-200';
+            let dotCls = 'bg-slate-300';
+            let kpiBucket = 'none';
+
+            if (mainStatus === 'PAID') {
+                code = 'PAID'; label = 'ชำระเงินแล้ว (Paid)';
+                badgeCls = 'bg-emerald-100 text-emerald-800 border-emerald-200'; cardBorder = 'border-emerald-200'; dotCls = 'bg-emerald-500'; kpiBucket = 'paid';
+            } else if (mainStatus === 'VERIFIED_PENDING_PAYMENT') {
+                code = 'VERIFIED_PENDING_PAYMENT'; label = 'ตรวจสอบแล้ว / รอทำจ่าย';
+                badgeCls = 'bg-indigo-100 text-indigo-800 border-indigo-200'; cardBorder = 'border-indigo-200'; dotCls = 'bg-indigo-500'; kpiBucket = 'progress';
+            } else if (mainStatus === 'REJECTED') {
+                code = 'REJECTED'; label = 'Admin ปฏิเสธเอกสาร';
+                badgeCls = 'bg-rose-100 text-rose-800 border-rose-200'; cardBorder = 'border-rose-300'; dotCls = 'bg-rose-500'; kpiBucket = 'action';
+            } else if (mainStatus === 'INVOICE_UPLOADED') {
+                code = 'INVOICE_UPLOADED'; label = 'ส่ง Invoice แล้ว / รอตรวจ';
+                badgeCls = 'bg-amber-100 text-amber-800 border-amber-200'; cardBorder = 'border-amber-200'; dotCls = 'bg-amber-500'; kpiBucket = 'progress';
+            } else if (rejectedCount > 0) {
+                code = 'PARTNER_REJECTED'; label = `ปฏิเสธยอด (${rejectedCount} รอบ)`;
+                badgeCls = 'bg-rose-100 text-rose-800 border-rose-200'; cardBorder = 'border-rose-200'; dotCls = 'bg-rose-500'; kpiBucket = 'action';
+            } else if (confirmedCount === reqSlots.length) {
+                code = 'CONFIRMED_ALL'; label = 'ยืนยันครบแล้ว / รอส่ง Invoice';
+                badgeCls = 'bg-sky-100 text-sky-800 border-sky-200'; cardBorder = 'border-sky-300'; dotCls = 'bg-sky-500'; kpiBucket = 'action';
+            } else if (confirmedCount > 0) {
+                code = 'PARTIAL_CONFIRM'; label = `ยืนยันแล้ว ${confirmedCount}/${reqSlots.length} รอบ`;
+                badgeCls = 'bg-teal-50 text-teal-800 border-teal-200'; cardBorder = 'border-teal-200'; dotCls = 'bg-teal-500'; kpiBucket = 'action';
+            } else if (hasActivity) {
+                code = 'PENDING_CONFIRM'; label = 'รอตรวจสอบและยืนยันยอด';
+                badgeCls = 'bg-amber-50 text-amber-800 border-amber-200'; cardBorder = 'border-amber-200'; dotCls = 'bg-amber-400'; kpiBucket = 'action';
+            }
+
+            return {
+                type, year: String(year), quarter, code, label, badgeCls, cardBorder, dotCls, kpiBucket, hasActivity,
+                totalAmount: rec ? rec.totalAmount : null,
+                slotStates,
+                updatedAt: mainSt?.updatedAt || mainSt?.paidAt || mainSt?.invoiceUploadedAt || '',
+                invoiceFileName: rec?.invoiceFileName || mainSt?.invoiceFileName || ''
+            };
+        }
+
+        function buildDashboardHTML(username) {
+            const allYears = getDashboardYears();
+            const showYears = state.dashboardYearFilter === 'ALL' ? allYears : [state.dashboardYearFilter];
+            let kpi = { active: 0, action: 0, progress: 0, paid: 0 };
+
+            const renderSectionBody = (type, accentText) => {
+                return showYears.map(yr => {
+                    const cards = QUARTERS.map(qr => {
+                        const info = getQuarterCardSummary(type, yr, qr, username);
+                        if (info.hasActivity) {
+                            kpi.active++;
+                            if (info.kpiBucket === 'action') kpi.action++;
+                            else if (info.kpiBucket === 'progress') kpi.progress++;
+                            else if (info.kpiBucket === 'paid') kpi.paid++;
+                        }
+
+                        const slotPills = info.slotStates.map(sl => {
+                            const cls = sl.status === 'CONFIRMED'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : sl.status === 'REJECTED'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : sl.hasData
+                                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                        : 'bg-slate-50 text-slate-400 border-slate-200';
+                            const ic = sl.status === 'CONFIRMED' ? ' ✓' : sl.status === 'REJECTED' ? ' ✕' : sl.hasData ? ' •' : '';
+                            return `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border ${cls}">${sl.label}${ic}</span>`;
+                        }).join('');
+
+                        return `
+                            <button type="button" onclick="openQuarterDetail('${type}','${yr}','${qr}')"
+                                class="text-left w-full rounded-xl border ${info.cardBorder} bg-white hover:shadow-md hover:border-teal-400 transition p-4 flex flex-col justify-between group">
+                                <div class="space-y-2.5">
+                                    <div class="flex items-center justify-between">
+                                        <span class="font-heading font-bold text-sm text-slate-900">${qr} / ${yr}</span>
+                                        <span class="w-2.5 h-2.5 rounded-full ${info.dotCls}"></span>
+                                    </div>
+                                    <div>
+                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border ${info.badgeCls}">
+                                            ${info.label}
+                                        </span>
+                                    </div>
+                                    <div class="flex flex-wrap gap-1 pt-0.5">${slotPills}</div>
+                                </div>
+                                <div class="mt-4 pt-3 border-t border-slate-100 flex items-end justify-between gap-2">
+                                    <div>
+                                        ${info.totalAmount != null
+                                            ? `<p class="text-[10px] text-slate-400">ยอดรวมก่อน VAT</p><p class="font-heading font-bold text-sm text-slate-800">${fmtMoney(info.totalAmount)} ฿</p>`
+                                            : `<p class="text-[10px] text-slate-400">${info.updatedAt ? 'อัปเดตล่าสุด' : 'คลิกเพื่อดูข้อมูล'}</p><p class="text-[11px] font-medium text-slate-500 truncate max-w-[130px]">${info.updatedAt ? esc(info.updatedAt) : Q_META[qr].monthsEn.join(' / ')}</p>`
+                                        }
+                                    </div>
+                                    <span class="text-[11px] font-heading font-semibold ${accentText} group-hover:translate-x-0.5 transition">เปิดดู &rarr;</span>
+                                </div>
+                            </button>
+                        `;
+                    }).join('');
+
+                    return `
+                        <div class="space-y-3">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 font-heading font-bold text-xs">ปี ${yr}</span>
+                                <div class="h-px bg-slate-200 flex-1"></div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                                ${cards}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            };
+
+            const incentiveBody = renderSectionBody('Incentive', 'text-teal-700');
+            const commissionBody = renderSectionBody('Commission', 'text-indigo-700');
+
+            return `
+                <!-- Partner Welcome & Year Filter -->
+                <div class="bg-white rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <p class="text-[11px] text-slate-400 font-semibold uppercase">Partner Dashboard Overview</p>
+                        <h2 class="font-heading font-bold text-lg text-slate-900 mt-0.5">${esc(username)}</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">คลิกที่การ์ดแต่ละ Quarter เพื่อตรวจสอบรายละเอียด ยืนยันยอด หรืออัปโหลดใบแจ้งหนี้ (PDF)</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <label class="text-xs font-semibold text-slate-600">แสดงปี:</label>
+                        <select onchange="setDashboardYearFilter(this.value)" class="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-heading font-semibold bg-white focus:ring-2 focus:ring-teal-500">
+                            ${allYears.map(y => `<option value="${y}" ${state.dashboardYearFilter === y ? 'selected' : ''}>ปี ${y}${y === THIS_YEAR ? ' (ปีปัจจุบัน)' : ''}</option>`).join('')}
+                            <option value="ALL" ${state.dashboardYearFilter === 'ALL' ? 'selected' : ''}>ทุกปี (${allYears.join(', ')})</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- KPI Summary -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                        <p class="text-xs text-slate-500">รอบที่มีข้อมูล / สถานะ</p>
+                        <p class="font-heading font-bold text-2xl text-slate-900 mt-1">${kpi.active}</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-amber-200 p-4">
+                        <p class="text-xs text-amber-700 font-semibold">รอดำเนินการ (ยืนยัน/ส่งเอกสาร)</p>
+                        <p class="font-heading font-bold text-2xl text-amber-600 mt-1">${kpi.action}</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-indigo-200 p-4">
+                        <p class="text-xs text-indigo-700 font-semibold">รอตรวจสอบ / รอทำจ่าย</p>
+                        <p class="font-heading font-bold text-2xl text-indigo-600 mt-1">${kpi.progress}</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-emerald-200 p-4">
+                        <p class="text-xs text-emerald-700 font-semibold">ชำระเงินแล้ว (Paid)</p>
+                        <p class="font-heading font-bold text-2xl text-emerald-600 mt-1">${kpi.paid}</p>
+                    </div>
+                </div>
+
+                <!-- SECTION 1: INCENTIVE -->
+                <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 bg-gradient-to-r from-navy-900 via-teal-900 to-teal-700 text-white flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <span class="inline-block px-2 py-0.5 rounded text-[10px] font-heading font-bold bg-white/15 text-teal-200 uppercase tracking-wider">Section 1</span>
+                            <h3 class="font-heading font-bold text-lg mt-1">Incentive</h3>
+                            <p class="text-xs text-teal-100/90">บริษัท เกรท วอลล์ มอเตอร์ เซลส์ (ประเทศไทย) จำกัด (สำนักงานใหญ่)</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-xl bg-white/10 border border-white/15 text-[11px] font-medium text-teal-100">รอบยืนยัน: 3 เดือน + ผลรวม Quarter</span>
+                    </div>
+                    <div class="p-5 sm:p-6 space-y-6">
+                        ${incentiveBody}
+                    </div>
+                </section>
+
+                <!-- SECTION 2: COMMISSION -->
+                <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 bg-gradient-to-r from-navy-950 via-navy-900 to-indigo-800 text-white flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <span class="inline-block px-2 py-0.5 rounded text-[10px] font-heading font-bold bg-white/15 text-indigo-200 uppercase tracking-wider">Section 2</span>
+                            <h3 class="font-heading font-bold text-lg mt-1">Commission</h3>
+                            <p class="text-xs text-indigo-100/90">บริษัท เกรท วอลล์ มอเตอร์ แมนูแฟคเจอริ่ง (ประเทศไทย) จำกัด</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-xl bg-white/10 border border-white/15 text-[11px] font-medium text-indigo-100">รอบยืนยัน: 3 เดือนต่อไตรมาส</span>
+                    </div>
+                    <div class="p-5 sm:p-6 space-y-6">
+                        ${commissionBody}
+                    </div>
+                </section>
+            `;
+        }
+
+        // =====================================================================
+        // 6. DETAIL BREAKDOWN & VIEWS
+        // =====================================================================
+        
+        function buildUioSummaryTable(uio) {
+            if (!uio || !Array.isArray(uio.byModel) || uio.byModel.length === 0) return '';
+            const totalUnits = uio.totalUnits != null ? Number(uio.totalUnits) : uio.byModel.reduce((s, r) => s + (Number(r.units) || 0), 0);
+            const totalMsrp = uio.totalMsrp != null ? Number(uio.totalMsrp) : uio.byModel.reduce((s, r) => s + (Number(r.msrp) || 0), 0);
+            const rowsHtml = uio.byModel.map(r => `
+                <tr class="border-b last:border-b-0 hover:bg-slate-50">
+                    <td class="px-3.5 py-2 text-left font-medium text-slate-800">${esc(r.model || '-')}</td>
+                    <td class="px-3.5 py-2 text-right font-semibold text-slate-700">${fmtNum(r.units, Number.isInteger(Number(r.units)) ? 0 : 2)}</td>
+                    <td class="px-3.5 py-2 text-right font-semibold text-indigo-800">${fmtMoney(r.msrp)} ฿</td>
+                </tr>
+            `).join('');
+            return `
+                <div class="bg-white rounded-xl border overflow-hidden">
+                    <div class="px-4 py-2 border-b text-xs font-heading font-bold bg-sky-50 text-sky-900 flex flex-wrap items-center justify-between gap-2">
+                        <span>3. สรุปจำนวนรถที่นำมาคำนวณ Commission (UIO)</span>
+                        <span class="font-semibold text-sky-700">รวม ${fmtNum(totalUnits, Number.isInteger(totalUnits) ? 0 : 2)} คัน · MSRP ${fmtMoney(totalMsrp)} ฿</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs whitespace-nowrap">
+                            <thead class="bg-slate-50 text-slate-500 border-b">
+                                <tr>
+                                    <th class="px-3.5 py-2 text-left">Model</th>
+                                    <th class="px-3.5 py-2 text-right">จำนวน (คัน)</th>
+                                    <th class="px-3.5 py-2 text-right">ผลรวม MSRP</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                            <tfoot class="bg-slate-100/80 border-t font-bold text-slate-900">
+                                <tr>
+                                    <td class="px-3.5 py-2 text-left">รวมทั้งหมด</td>
+                                    <td class="px-3.5 py-2 text-right">${fmtNum(totalUnits, Number.isInteger(totalUnits) ? 0 : 2)} คัน</td>
+                                    <td class="px-3.5 py-2 text-right text-indigo-900">${fmtMoney(totalMsrp)} ฿</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function mkTbl(title, hdrCls, cols, vals) {
+            return `<div class="bg-white rounded-xl border overflow-hidden"><div class="px-4 py-2 border-b text-xs font-heading font-bold ${hdrCls}">${title}</div><div class="overflow-x-auto"><table class="w-full text-xs text-right whitespace-nowrap"><thead class="bg-slate-50 text-slate-500 border-b"><tr>${cols.map(c => `<th class="px-3 py-2">${c}</th>`).join('')}</tr></thead><tbody><tr>${vals.map(v => `<td class="px-3 py-2">${v}</td>`).join('')}</tr></tbody></table></div></div>`;
+        }
+        function renderSlotBar(rec, sk) {
+            const st = rec.slotStatuses?.[sk], locked = rec.status === 'PAID' || rec.status === 'VERIFIED_PENDING_PAYMENT';
+            const badge = st?.status === 'CONFIRMED' ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">✓ ยืนยันยอดแล้ว</span>` : st?.status === 'REJECTED' ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">✕ ปฏิเสธยอด</span>` : `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">รอพาร์ทเนอร์ตรวจสอบ</span>`;
+            const reason = (st?.status === 'REJECTED' && st.reason) ? `<div class="mt-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800"><b>เหตุผลการปฏิเสธ:</b> ${esc(st.reason)} ${st.actionAt ? `<span class="text-[10px] text-rose-500">(${esc(st.actionAt)})</span>` : ''}</div>` : '';
+            const btns = !locked ? `<div class="flex items-center gap-2"><button type="button" onclick="openPartnerRejectModal('${encK(rec.key)}','${sk}')" class="px-3.5 py-1.5 rounded-xl text-xs font-heading font-semibold ${st?.status === 'REJECTED' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'}">${st?.status === 'REJECTED' ? 'แก้ไขเหตุผลปฏิเสธ' : 'ปฏิเสธยอด'}</button><button type="button" onclick="partnerConfirmSlot('${encK(rec.key)}','${sk}')" class="px-4 py-1.5 rounded-xl text-xs font-heading font-semibold ${st?.status === 'CONFIRMED' ? 'bg-emerald-600 text-white' : 'bg-teal-600 text-white hover:bg-teal-700'}">${st?.status === 'CONFIRMED' ? '✓ ยืนยันแล้ว' : 'ยืนยันยอดถูกต้อง'}</button></div>` : '';
+            return `<div class="px-4 py-3 bg-slate-50 border-t"><div class="flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2 flex-wrap"><span class="text-xs text-slate-500 font-semibold">สถานะรอบนี้:</span>${badge}${st?.actionAt && st.status === 'CONFIRMED' ? `<span class="text-[11px] text-slate-400">เมื่อ ${esc(st.actionAt)}</span>` : ''}</div>${btns}</div>${reason}</div>`;
+        }
+        function setPartnerFilter(m) { state.partnerMonthFilter = m; renderApp(); }
+
+        function buildBreakdownHTML(rec, filter) {
+            const qm = Q_META[rec.quarter], avail = ['m1', 'm2', 'm3', 'quarter'].filter(s => rec.slotDetails[s]);
+            const btns = [{ k: 'ALL', l: `ทั้งหมด (${rec.quarter})` }, { k: 'm1', l: qm.monthsEn[0], h: !!rec.slotDetails.m1 }, { k: 'm2', l: qm.monthsEn[1], h: !!rec.slotDetails.m2 }, { k: 'm3', l: qm.monthsEn[2], h: !!rec.slotDetails.m3 }, ...(rec.type === 'Incentive' ? [{ k: 'quarter', l: `Quarter (${rec.quarter})`, h: !!rec.slotDetails.quarter }] : [])];
+            let html = `<div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-xl border"><div class="flex flex-wrap gap-1.5">${btns.map(b => {
+                const dis = b.k !== 'ALL' && !b.h, act = filter === b.k, st = b.k !== 'ALL' ? rec.slotStatuses?.[b.k] : null;
+                return `<button type="button" ${dis ? 'disabled' : `onclick="setPartnerFilter('${b.k}')"`} class="px-3 py-1.5 rounded-lg text-xs font-heading font-semibold ${act ? 'bg-navy-900 text-white' : dis ? 'bg-slate-100 text-slate-300' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${b.l}${st?.status === 'CONFIRMED' ? ' ✓' : st?.status === 'REJECTED' ? ' ✕' : ''}</button>`;
+            }).join('')}</div><div class="text-right"><span class="text-[11px] text-slate-500">ยอดรวมสุทธิ:</span> <span class="font-heading font-bold text-base text-teal-700">${fmtMoney(rec.totalAmount)} ฿</span></div></div>`;
+
+            const slots = filter === 'ALL' ? avail : avail.filter(s => s === filter);
+            if (!slots.length) return html + `<div class="bg-white rounded-xl border p-8 text-center text-sm text-slate-500">ยังไม่มีข้อมูลในรอบที่เลือก</div>`;
+
+            if (rec.type === 'Incentive') {
+                slots.filter(s => s !== 'quarter').forEach(sk => {
+                    const d = rec.slotDetails[sk], sp = d.sparePart, ac = d.accessory, bp = d.bp;
+                    html += `<div class="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden"><div class="px-5 py-3.5 bg-navy-900 text-white flex flex-wrap justify-between items-center gap-2"><div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-300">MONTHLY</span><h4 class="font-heading font-bold text-base">ประจำเดือน ${esc(getSlotLabel(rec, sk))}</h4></div><div class="font-heading font-bold text-lg text-teal-300">${fmtMoney(d.totalPayment)} ฿</div></div><div class="p-4 bg-slate-50/70 space-y-3"><div class="grid grid-cols-1 sm:grid-cols-3 gap-3"><div class="bg-white rounded-xl border border-teal-200 p-3"><p class="text-[11px] font-semibold text-teal-700">1. Spare Part</p><p class="text-lg font-heading font-bold">${fmtMoney(sp.payment)} ฿</p></div><div class="bg-white rounded-xl border border-sky-200 p-3"><p class="text-[11px] font-semibold text-sky-700">2. Accessory (ACC)</p><p class="text-lg font-heading font-bold">${fmtMoney(ac.payment)} ฿</p></div><div class="bg-white rounded-xl border border-violet-200 p-3"><p class="text-[11px] font-semibold text-violet-700">3. Body & Paint (BP)</p><p class="text-lg font-heading font-bold">${fmtMoney(bp.payment)} ฿</p></div></div>`
+                    + mkTbl('1. Spare Part', 'bg-teal-50 text-teal-800', ['Parts Whl','Campaign','Return','Normal Whl','Target','%Ach','Ratio','%Inc','Payment'], [fmtMoney(sp.partsWholesales), fmtMoney(sp.partsCampaign), `<span class="text-rose-600">${fmtMoney(sp.partsReturn)}</span>`, `<b>${fmtMoney(sp.normalWholesales)}</b>`, fmtMoney(sp.target), `<b class="text-teal-700">${fmtPct(sp.pctAchievement)}</b>`, fmtNum(sp.paymentRatio), fmtPct(sp.pctIncentive), `<b class="text-teal-800">${fmtMoney(sp.payment)} ฿</b>`])
+                    + mkTbl('2. Accessory (ACC)', 'bg-sky-50 text-sky-800', ['Acc Whl','Campaign','Return','Normal ACC','NVS','Target2','Acc/NVS','%Ach3','Ratio4','%Inc5','ACC Payment'], [fmtMoney(ac.accWholesales), fmtMoney(ac.accCampaign), `<span class="text-rose-600">${fmtMoney(ac.accReturn)}</span>`, `<b>${fmtMoney(ac.normalAccWholesales)}</b>`, fmtNum(ac.nvs, 0), fmtMoney(ac.target2), fmtNum(ac.resultsPerNvs), `<b class="text-sky-700">${fmtPct(ac.pctAchievement3)}</b>`, fmtNum(ac.paymentRatio4), fmtPct(ac.pctIncentive5), `<b class="text-sky-800">${fmtMoney(ac.payment)} ฿</b>`])
+                    + mkTbl('3. Body & Paint (BP)', 'bg-violet-50 text-violet-800', ['Parts & Acc Whl','BP Must items','BP Target','BP Result','%BP Ach','BP Ratio','%Inc6','BP Payment'], [fmtMoney(bp.partsAndAccNormalWholesale), fmtPF(bp.mustItems), fmtMoney(bp.bpTarget), `<b>${fmtMoney(bp.bpResult)}</b>`, `<b class="text-violet-700">${fmtPct(bp.pctBpAchievement)}</b>`, fmtNum(bp.bpPaymentRatio), fmtPct(bp.pctIncentive6), `<b class="text-violet-800">${fmtMoney(bp.payment)} ฿</b>`])
+                    + `</div>${renderSlotBar(rec, sk)}</div>`;
+                });
+                if (slots.includes('quarter')) {
+                    const q = rec.slotDetails.quarter, qSp = q.sparePart || {}, qAc = q.accessory || {};
+                    html += `<div class="rounded-2xl border-2 border-amber-300 bg-white overflow-hidden"><div class="px-5 py-3.5 bg-amber-500 text-white flex flex-wrap justify-between items-center gap-2"><div class="flex items-center gap-2 flex-wrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20">QUARTER</span><h4 class="font-heading font-bold text-base">ผลรวม Incentive รายไตรมาส (${rec.quarter}/${rec.year})</h4>${q.bpCertified ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-amber-800">BP: ${esc(q.bpCertified)}</span>` : ''}</div><div class="font-heading font-bold text-lg">${fmtMoney(q.totalPayment)} ฿</div></div><div class="p-4 bg-amber-50/30 space-y-3">`
+                    + mkTbl('A. Spare Part รายไตรมาส', 'bg-teal-50 text-teal-800', ['Parts Whl','Campaign','Return','Normal Whl','Target','%Ach','Ratio','%Inc','Payment'], [fmtMoney(qSp.partsWholesales), fmtMoney(qSp.partsCampaign), `<span class="text-rose-600">${fmtMoney(qSp.partsReturn)}</span>`, `<b>${fmtMoney(qSp.normalWholesales)}</b>`, fmtMoney(qSp.target), `<b class="text-teal-700">${fmtPct(qSp.pctAchievement)}</b>`, fmtNum(qSp.paymentRatio), fmtPct(qSp.pctIncentive), `<b class="text-teal-800">${fmtMoney(qSp.payment)} ฿</b>`])
+                    + mkTbl('B. Accessory รายไตรมาส', 'bg-sky-50 text-sky-800', ['ACC Parts Whl','Campaign','Return','ACC Normal','NVS','ACC Target','Normal/NVS','ACC %Ach','Ratio','%Inc','ACC Payment'], [fmtMoney(qAc.accPartsWholesales), fmtMoney(qAc.accPartsCampaign), `<span class="text-rose-600">${fmtMoney(qAc.accPartsReturn)}</span>`, `<b>${fmtMoney(qAc.accNormalWholesales)}</b>`, fmtNum(qAc.nvs, 0), fmtMoney(qAc.accTarget), fmtNum(qAc.accResultsPerNvs), `<b class="text-sky-700">${fmtPct(qAc.accPctAchievement)}</b>`, fmtNum(qAc.accPaymentRatio), fmtPct(qAc.accPctIncentive), `<b class="text-sky-800">${fmtMoney(qAc.accPayment)} ฿</b>`])
+                    + `</div>${renderSlotBar(rec, 'quarter')}</div>`;
+                }
+                return html;
+            }
+
+            slots.filter(s => s !== 'quarter').forEach(sk => {
+                const d = rec.slotDetails[sk], st = d.ssos, cs = d.csi;
+                html += `<div class="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden"><div class="px-5 py-3.5 bg-navy-900 text-white flex flex-wrap justify-between items-center gap-2"><div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300">COMMISSION</span><h4 class="font-heading font-bold text-base">ประจำเดือน ${esc(getSlotLabel(rec, sk))}</h4></div><div class="font-heading font-bold text-lg text-indigo-300">${fmtMoney(d.totalPayment)} ฿</div></div><div class="p-4 bg-slate-50/70 space-y-3">`
+                + mkTbl('1. MSRP และ CSI', 'bg-indigo-50 text-indigo-800', ['Total MSRP','%SSOS','SSOS Total','CSI Result','CSI %Pay','Total Payment'], [`<b>${fmtMoney(d.msrp)}</b>`, `<b class="text-teal-700">${fmtPct(st.pctSsos)}</b>`, `<b>${fmtPct(st.ssosTotalResult)}</b>`, fmtNum(cs.csiResult), `<b class="text-amber-700">${fmtPct(cs.csiPctPayment)}</b>`, `<b class="text-indigo-800">${fmtMoney(d.totalPayment)} ฿</b>`])
+                + mkTbl('2. รายละเอียดเกณฑ์ SSOS', 'bg-teal-50 text-teal-800', ['%SSOS','MP Res','MP %Tgt','MP %Pay','Tool Res','Tool %Tgt','Tool %Pay','Mobile','Mob %Pay','Safety','Saf %Pay','SSOS Total'], [`<b class="text-teal-700">${fmtPct(st.pctSsos)}</b>`, fmtNum(st.manpowerResult), fmtPct(st.manpowerPctTarget), fmtPct(st.manpowerPctPayment), fmtNum(st.toolResult), fmtPct(st.toolPctTarget), fmtPct(st.toolPctPayment), fmtPF(st.mobileCourtesyStatus), fmtPct(st.mobileCourtesyPctPayment), fmtPF(st.safetyStockStatus), fmtPct(st.safetyStockPctPayment), `<b class="text-teal-800">${fmtPct(st.ssosTotalResult)}</b>`])
+                + buildUioSummaryTable(d.uioSummary)
+                + `</div>${renderSlotBar(rec, sk)}</div>`;
+            });
+            return html;
+        }
+
+        function renderStatusBadge(rec) {
+            const code = getEffectiveStatus(rec), e = evalEligibility(rec);
+            if (code === 'PAID') return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">ทำจ่ายแล้ว (Paid)</span>`;
+            if (code === 'VERIFIED_PENDING_PAYMENT') return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700">ตรวจสอบแล้วรอทำจ่าย</span>`;
+            if (code === 'REJECTED') return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Admin ปฏิเสธเอกสาร</span>`;
+            if (code === 'INVOICE_UPLOADED') return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">ส่ง Invoice แล้ว (รอตรวจ/จ่าย)</span>`;
+            if (code === 'PARTNER_REJECTED') return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">ปฏิเสธยอด (${e.rejectedSlots.length} รอบ)</span>`;
+            if (code === 'CONFIRMED_ALL') return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-sky-700">ยืนยันครบทุกรอบ (รอ Invoice)</span>`;
+            if (e.confirmedSlotsCount > 0) return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">ยืนยันแล้ว ${e.confirmedSlotsCount}/${e.totalRequired} รอบ</span>`;
+            return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">รอตรวจสอบยอด</span>`;
+        }
+
+        function buildDetailHTML(u) {
+            const { partnerType: t, partnerYear: y, partnerQuarter: q } = state;
+            const rec = memoryDB.records[getRKey(t, y, q, u)] || null;
+            const folder = getPartnerFolder(u);
+            const elig = rec ? evalEligibility(rec) : null;
+            const gridCls = elig && elig.reqSlots.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3';
+
+            return `
+                <div class="flex items-center justify-between">
+                    <button type="button" onclick="switchView('dashboard')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-heading font-semibold text-slate-700 transition">
+                        &larr; กลับหน้า Dashboard ภาพรวม
+                    </button>
+                    <span class="text-xs text-slate-400">กำลังดู: <b class="text-slate-700">${t} ${q}/${y}</b></span>
+                </div>
+
+                <div class="bg-white rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4">
+                    <div><p class="text-[11px] text-slate-400 font-semibold uppercase">Partner Store Name</p><div class="flex items-center gap-2 mt-0.5"><h2 class="font-heading font-bold text-lg">${esc(u)}</h2>${rec ? fmtBpBadge(rec.bpCertified) : ''}</div></div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex rounded-xl bg-slate-100 p-1"><button type="button" onclick="onPartnerPeriodChange('partnerType','Incentive')" class="px-3.5 py-1.5 rounded-lg text-xs font-heading font-semibold ${t === 'Incentive' ? 'bg-teal-600 text-white' : 'text-slate-600'}">Incentive</button><button type="button" onclick="onPartnerPeriodChange('partnerType','Commission')" class="px-3.5 py-1.5 rounded-lg text-xs font-heading font-semibold ${t === 'Commission' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">Commission</button></div>
+                        <select onchange="onPartnerPeriodChange('partnerYear',this.value)" class="rounded-xl border px-3 py-2 text-xs font-semibold bg-white">${YEARS.map(yr => `<option value="${yr}" ${y === yr ? 'selected' : ''}>ปี ${yr}</option>`).join('')}</select>
+                        <select onchange="onPartnerPeriodChange('partnerQuarter',this.value)" class="rounded-xl border px-3 py-2 text-xs font-semibold bg-white">${QUARTERS.map(qr => `<option value="${qr}" ${q === qr ? 'selected' : ''}>${Q_META[qr].label}</option>`).join('')}</select>
+                    </div>
+                </div>
+                ${!rec ? `<div class="bg-white rounded-2xl border p-12 text-center space-y-1"><p class="font-heading font-bold text-slate-700">ยังไม่มีประกาศยอด ${t} รอบ ${q}/${y}</p><p class="text-xs text-slate-400">หากแอดมินอัปโหลดไฟล์แล้ว กรุณากดปุ่ม "ซิงค์ข้อมูลและสถานะ" ด้านบนขวา</p></div>` : `
+                    ${rec.status === 'REJECTED' ? `<div class="bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 text-xs text-rose-800"><b>Admin ปฏิเสธใบแจ้งหนี้:</b> ${esc(rec.rejectionReason || 'กรุณาตรวจสอบและอัปโหลดใหม่')}</div>` : ''}
+                    <div class="space-y-5">${buildBreakdownHTML(rec, state.partnerMonthFilter)}</div>
+                    <div class="bg-white rounded-2xl border-2 ${elig.allConfirmed ? 'border-teal-300' : 'border-slate-200'} p-6 space-y-4">
+                        <div class="flex flex-wrap justify-between items-center gap-3">
+                            <div><h3 class="font-heading font-bold text-base">อัปโหลดใบแจ้งหนี้รายไตรมาส (${t} · ${q}/${y})</h3><div class="mt-1 flex items-center gap-2 flex-wrap">${renderStatusBadge(rec)}<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">AI Auto-Check Enabled</span></div></div>
+                            <div class="text-right"><p class="text-[11px] text-slate-400">ยอดที่ต้องออกใบแจ้งหนี้ (ก่อน VAT)</p><p class="font-heading font-bold text-xl text-teal-700">${fmtMoney(rec.totalAmount)} ฿</p></div>
+                        </div>
+                        <div class="grid ${gridCls} gap-2 pt-2 border-t">${elig.reqSlots.map(sk => { const h = !!rec.slotDetails[sk], st = rec.slotStatuses?.[sk], [c, tx] = !h ? ['bg-slate-50 text-slate-400','รอ Admin'] : st?.status === 'CONFIRMED' ? ['bg-emerald-50 border-emerald-200 text-emerald-700','✓ ยืนยันแล้ว'] : st?.status === 'REJECTED' ? ['bg-rose-50 border-rose-200 text-rose-700','✕ ปฏิเสธยอด'] : ['bg-amber-50 border-amber-200 text-amber-800','รอยืนยันยอด']; return `<div class="rounded-xl border px-3 py-2 text-xs ${c}"><p class="font-heading font-bold">${getSlotShort(rec, sk)}</p><p class="text-[11px]">${tx}</p></div>`; }).join('')}</div>
+                        ${rec.status === 'PAID' ? `<div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs text-emerald-900"><b>ชำระเงินเสร็จสมบูรณ์แล้ว (Paid)</b> · ไฟล์: <span class="font-mono">${esc(rec.invoiceFileName || '-')}</span> · เมื่อ ${esc(rec.paidAt || '-')}</div>`
+                        : rec.status === 'VERIFIED_PENDING_PAYMENT' ? `<div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-xs text-indigo-900"><b>ตรวจสอบเอกสารเรียบร้อยแล้ว — อยู่ระหว่างรอทำจ่าย</b> · โฟลเดอร์: <span class="font-mono">${esc(folder)}/</span> · ไฟล์: <span class="font-mono font-bold">${esc(rec.invoiceFileName || '-')}</span></div>`
+                        : rec.status === 'INVOICE_UPLOADED' ? `<div class="bg-amber-50/70 border border-amber-200 rounded-xl p-4 flex flex-wrap justify-between items-center gap-3 text-xs text-amber-900"><div><p class="font-heading font-bold">ส่งใบแจ้งหนี้ (PDF) เรียบร้อยแล้ว รอตรวจสอบ</p><p class="font-mono">โฟลเดอร์: ${esc(folder)}/ · ไฟล์: <b>${esc(rec.invoiceFileName || '-')}</b></p></div>${elig.allConfirmed ? `<label class="cursor-pointer px-4 py-2 rounded-xl bg-white border border-amber-300 text-amber-800 font-semibold"><input type="file" accept=".pdf,application/pdf" class="hidden" onchange="handlePartnerInvoiceUpload('${encK(rec.key)}',this)">อัปโหลด PDF ใหม่ทับ (≤ ${MAX_PDF_SIZE_MB} MB)</label>` : ''}</div>`
+                        : elig.allConfirmed ? `<div class="space-y-3 pt-2 border-t"><div class="bg-slate-50 rounded-xl p-3 border text-xs flex flex-wrap justify-between gap-2"><span>โฟลเดอร์: <b class="font-mono text-indigo-700">${esc(folder)}/</b></span><span>ชื่อไฟล์: <b class="font-mono text-teal-700">${esc(getInvFileName(u, t, q, y))}</b></span></div><label class="cursor-pointer block border-2 border-dashed border-teal-400 bg-teal-50/40 hover:bg-teal-50 rounded-2xl p-6 text-center"><input type="file" accept=".pdf,application/pdf" class="hidden" onchange="handlePartnerInvoiceUpload('${encK(rec.key)}',this)"><p class="font-heading font-bold text-sm text-teal-800">คลิกเลือกไฟล์ใบแจ้งหนี้ (เฉพาะไฟล์ .PDF · ขนาดไม่เกิน ${MAX_PDF_SIZE_MB} MB)</p><p class="text-[11px] text-teal-600 mt-1">ระบบจะใช้ AI ตรวจสอบยอดเงินและชื่อบริษัทผู้ซื้อให้อัตโนมัติก่อนส่ง</p></label></div>`
+                        : `<div class="bg-slate-100 border rounded-xl p-4 text-xs text-slate-600 space-y-1"><p class="font-heading font-bold text-slate-800">ช่องอัปโหลดใบแจ้งหนี้ยังถูกล็อก</p>${!elig.allDataUploaded ? `<p>• รอ Admin อัปโหลดข้อมูลให้ครบทั้งไตรมาส (ยังขาด: <b>${esc(elig.missingSlots.join(', '))}</b>)</p>` : ''}${elig.pendingSlots.length ? `<p>• กรุณากดยืนยันยอดให้ครบทุกรอบ (รอยืนยัน: <b>${esc(elig.pendingSlots.join(', '))}</b>)</p>` : ''}${elig.rejectedSlots.length ? `<p class="text-rose-700">• มีรอบที่ปฏิเสธยอดไว้ (<b>${esc(elig.rejectedSlots.map(x => x.label).join(', '))}</b>)</p>` : ''}</div>`}
+                    </div>
+                `}
+            `;
+        }
+
+        function renderApp() {
+            const root = document.getElementById('app-root'); if (!root) return;
+            window.__gwmAppMounted = true;
+            if (!state.currentUser) {
+                root.innerHTML = `<div class="flex-1 flex items-center justify-center bg-gradient-to-br from-navy-950 via-navy-900 to-slate-900 p-4"><div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden fade-in"><div class="bg-navy-900 px-8 pt-9 pb-7 text-center"><div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center shadow-lg mb-4 text-white font-heading font-bold text-xl">GWM</div><h1 class="font-heading font-bold text-xl text-white">GWM Partner Portal</h1><p class="text-xs text-slate-400 mt-1">ระบบตรวจสอบยอด Incentive & Commission และอัปโหลดใบแจ้งหนี้</p></div><form onsubmit="handleLoginSubmit(event)" class="p-8 space-y-5"><div><label class="block text-xs font-heading font-semibold text-slate-700 mb-1.5">ชื่อผู้ใช้งาน (Store Name)</label><input id="login-username" type="text" required autocomplete="username" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:ring-2 focus:ring-teal-500" placeholder="เช่น GWM 168 Kanchanaphisek"></div><div><label class="block text-xs font-heading font-semibold text-slate-700 mb-1.5">รหัสผ่าน (Password)</label><input id="login-password" type="password" required autocomplete="current-password" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:ring-2 focus:ring-teal-500" placeholder="••••••••"></div><label class="flex items-center gap-2.5 cursor-pointer select-none"><input id="login-keep-signed-in" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-teal-600"><span class="text-xs font-medium text-slate-700">เข้าสู่ระบบค้างไว้ (Keep me signed in · 7 วัน)</span></label><button type="submit" class="w-full py-3.5 rounded-xl bg-navy-900 hover:bg-teal-600 text-white font-heading font-semibold text-sm shadow-lg transition">เข้าสู่ระบบ</button></form></div></div>`;
+                return;
+            }
+
+            const u = state.currentUser.username;
+            const isDash = state.activeView === 'dashboard';
+
+            root.innerHTML = `
+                <header class="bg-navy-950 text-white sticky top-0 z-30 shadow-md">
+                    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center font-heading font-bold text-xs">GWM</div>
+                            <div>
+                                <h1 class="font-heading font-bold text-sm sm:text-base leading-tight">GWM Partner Portal</h1>
+                                <p class="text-[11px] text-slate-400">Incentive & Commission · AI Invoice Verification</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <div class="inline-flex rounded-xl bg-navy-800 p-1 border border-slate-700">
+                                <button type="button" onclick="switchView('dashboard')" class="px-3 py-1 rounded-lg text-xs font-heading font-semibold transition ${isDash ? 'bg-teal-600 text-white' : 'text-slate-300 hover:text-white'}">Dashboard</button>
+                                <button type="button" onclick="switchView('detail')" class="px-3 py-1 rounded-lg text-xs font-heading font-semibold transition ${!isDash ? 'bg-teal-600 text-white' : 'text-slate-300 hover:text-white'}">รายละเอียดรอบ</button>
+                            </div>
+                            <button type="button" onclick="handleSyncCurrentView()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-heading font-semibold transition">ซิงค์ข้อมูลและสถานะ</button>
+                            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-navy-800 border border-slate-700 text-xs">
+                                <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+                                <span class="font-semibold max-w-[140px] truncate">${esc(u)}</span>
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-400/20 text-teal-300">PARTNER</span>
+                            </div>
+                            <button type="button" onclick="handleLogout()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-heading font-semibold">ออกจากระบบ</button>
+                        </div>
+                    </div>
+                </header>
+                <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1 fade-in">
+                    ${isDash ? buildDashboardHTML(u) : buildDetailHTML(u)}
+                </main>
+            `;
+        }
+
+        // =====================================================================
+        // 7. BOOTSTRAP
+        // =====================================================================
+        async function bootstrapApp() {
+            try {
+                const savedToken = loadToken();
+                if (savedToken) {
+                    showGlobalLoader('กำลังตรวจสอบเซสชันเดิม...', 'Partner Portal');
+                    try {
+                        const d = await callGas({ action: 'validateSession', token: savedToken });
+                        if (d?.status === 'success' && !d.isAdmin) {
+                            state.currentUser = { username: d.username, isAdmin: false, token: d.token };
+                            state.activeView = 'dashboard';
+                            state.dashboardYearFilter = THIS_YEAR;
+                            hideGlobalLoader(); renderApp(); await syncDashboardOverview(true, true); return;
+                        }
+                    } catch (e) {}
+                    clearToken(); hideGlobalLoader();
+                }
+                renderApp();
+            } catch (err) { document.getElementById('app-root').innerHTML = '<div style="max-width:640px;margin:40px auto;padding:24px;background:#fef2f2;border:1px solid #fecaca;border-radius:16px;color:#991b1b;"><b>เปิดระบบไม่สำเร็จ:</b> ' + esc(err.message) + '</div>'; }
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootstrapApp);
+        else bootstrapApp();
+    </script>
+</body>
+</html>
